@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="api-token" content="__TOKEN__">
+<title>本地账号管理</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">OD</div>
+      <div>
+        <h1>本地账号管理</h1>
+        <p class="subtitle">统一管理日常 / 空洞 / 防卫战三套软件的游戏账号</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="btn btn-ghost" id="refreshBtn">刷新</button>
+      <button class="btn btn-primary" id="createBtn">新建实例</button>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs" aria-label="应用切换"></nav>
+
+  <section class="check-panel" id="checkView" hidden>
+    <div class="check-head">
+      <strong>检查工具</strong>
+      <div class="check-tabs" id="checkTabs">
+        <button class="check-tab active" data-tool="stamina">体力检查</button>
+        <button class="check-tab" data-tool="bounty">悬赏检查</button>
+      </div>
+    </div>
+    <div class="check-controls">
+      <input class="check-dir" id="checkDir" type="text" placeholder="截图目录（留空用默认）">
+      <button class="btn btn-ghost" id="checkPickBtn" title="打开系统文件夹选择窗口">选择文件夹</button>
+      <button class="btn btn-ghost" id="checkReportBtn" title="读取该目录下 report 里已保存的结果">读取报告</button>
+      <button class="btn btn-primary" id="checkRunBtn">开始检查</button>
+      <span class="check-hint" id="checkHint"></span>
+    </div>
+    <div class="check-result" id="checkResult" hidden>
+      <div class="check-summary" id="checkSummary"></div>
+      <div class="bad-section">
+        <div class="bad-section-head">
+          <strong>需要处理的账号</strong>
+          <span id="checkBadCount"></span>
+        </div>
+        <div class="bad-cards" id="checkBadList"></div>
+      </div>
+      <details class="check-details">
+        <summary>全部账号明细</summary>
+        <div class="check-table-wrap" id="checkTableWrap"></div>
+      </details>
+    </div>
+  </section>
+
+  <section class="check-panel" id="cityGiftView" hidden>
+    <div class="check-head">
+      <strong>城募赠礼检测</strong>
+      <span class="check-hint">识别丽都城募页签上的红色可领取标记</span>
+    </div>
+    <div class="check-controls">
+      <input class="check-dir" id="cityDir" type="text" placeholder="截图目录（留空用默认）">
+      <button class="btn btn-ghost" id="cityPickBtn" title="打开系统文件夹选择窗口">选择文件夹</button>
+      <button class="btn btn-primary" id="cityRunBtn">开始检测</button>
+      <span class="check-hint" id="cityHint"></span>
+    </div>
+    <div class="check-result" id="cityResult" hidden>
+      <div class="check-summary" id="citySummary"></div>
+      <div class="bad-section">
+        <div class="bad-section-head">
+          <strong>可领取的账号</strong>
+          <span id="cityGiftCount"></span>
+        </div>
+        <div class="bad-cards" id="cityGiftList"></div>
+      </div>
+      <details class="check-details">
+        <summary>全部账号明细</summary>
+        <div class="check-table-wrap" id="cityTableWrap"></div>
+      </details>
+    </div>
+  </section>
+
+  <section class="check-panel" id="templatesView" hidden>
+    <div class="check-head">
+      <strong>配置模板</strong>
+      <span class="check-hint">批量套用空洞 / 防卫战的 _group 与计划配置，写入前自动生成备份</span>
+    </div>
+    <div class="tpl-layout">
+      <div class="tpl-left">
+        <div class="tpl-block">
+          <h4>选择模板</h4>
+          <div class="tpl-list" id="templateList"></div>
+        </div>
+        <div class="tpl-block">
+          <h4>目标配置目录</h4>
+          <div class="check-controls">
+            <input class="check-dir" id="templateRoot" type="text" placeholder="OneDragon 的 config 目录">
+            <button class="btn btn-ghost" id="templatePickBtn">选择文件夹</button>
+          </div>
+          <div class="tpl-roots" id="templateRoots"></div>
+          <div class="tpl-accounts">
+            <label for="templateAccounts">账号范围（留空为全部数字目录）</label>
+            <input id="templateAccounts" type="text" placeholder="例如 01,02,03">
+          </div>
+          <button class="btn btn-primary" id="templateApplyBtn">应用到账号配置</button>
+        </div>
+      </div>
+      <div class="tpl-right">
+        <div class="tpl-editor-head">
+          <h4>模板内容（JSON，可直接修改）</h4>
+          <div>
+            <button class="btn btn-ghost" id="templateResetBtn">恢复已保存</button>
+            <button class="btn btn-primary" id="templateSaveBtn">保存模板</button>
+          </div>
+        </div>
+        <textarea id="templateEditor" spellcheck="false"></textarea>
+        <p class="form-note">修改后先保存再应用。app_list 控制一条龙开关；files / shared_files 分别写到每个账号目录和配置根目录。</p>
+        <div class="check-result" id="templateResult" hidden>
+          <div class="check-summary" id="templateSummary"></div>
+          <div class="check-table-wrap" id="templateFileList"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="accountView">
+  <section class="root-bar">
+    <div class="root-info">
+      <strong id="rootAppName">当前软件</strong>
+      <span class="mono" id="rootPath">本地 YAML</span>
+    </div>
+    <button class="btn btn-ghost" id="rootPickBtn" title="为该软件重新选择账号配置文件夹">更改配置目录</button>
+  </section>
+
+  <section class="sync-bar" id="syncBar" hidden>
+    <div class="sync-info">
+      <strong>账号同步</strong>
+      <span>当前账号信息最全，可将账号一键同步到其他软件（按实例编号配对）</span>
+    </div>
+    <div class="sync-actions">
+      <button class="btn btn-outline" data-sync-to="kongdong">同步到空洞账号</button>
+      <button class="btn btn-outline" data-sync-to="fangwei">同步到防卫战账号</button>
+    </div>
+  </section>
+
+  <section class="stats">
+    <div class="stat"><span class="stat-label">当前启用账号</span><strong id="statActive">-</strong></div>
+    <div class="stat"><span class="stat-label">剩余待运行</span><strong id="statRemaining">-</strong></div>
+    <div class="stat"><span class="stat-label">参与运行账号</span><strong id="statReady">-</strong></div>
+    <div class="stat"><span class="stat-label">登录信息完整</span><strong id="statNotify">-</strong></div>
+    <div class="stat"><span class="stat-label">数据源</span><strong class="stat-small" id="statRoot">本地 YAML</strong></div>
+  </section>
+
+  <div class="toolbar">
+    <input class="search" id="searchInput" type="search" placeholder="搜索账号标识 / 账号 / 区服">
+    <button class="btn btn-outline" id="revealAllBtn" title="一次性显示所有账号的明文账密">显示所有账密</button>
+    <div class="segmented" id="activeFilter">
+      <button class="seg" data-value="all">全部账号</button>
+      <button class="seg active" data-value="enabled">参与运行</button>
+      <button class="seg" data-value="disabled">不参与运行</button>
+      <button class="seg" data-value="stale">参与运行·今日未通知</button>
+    </div>
+    <span class="count" id="resultCount"></span>
+  </div>
+
+  <main class="grid" id="grid"></main>
+  <div class="empty" id="empty" hidden>没有符合条件的实例</div>
+  </div>
+</div>
+
+<div class="modal-mask" id="modalMask" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-head">
+      <div>
+        <h2 id="modalTitle">编辑实例</h2>
+        <p class="modal-sub" id="modalSub"></p>
+      </div>
+      <button class="icon-btn" id="closeBtn" aria-label="关闭">&times;</button>
+    </div>
+    <form id="editForm" class="modal-body">
+      <div id="formFields" class="form-fields"></div>
+      <p class="form-note">密码留空表示保持不变；保存前会自动生成带时间戳的备份文件。</p>
+    </form>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" id="cancelBtn">取消</button>
+      <button class="btn btn-primary" id="saveBtn">保存修改</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-mask" id="syncMask" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="syncTitle">
+    <div class="modal-head">
+      <div>
+        <h2 id="syncTitle">确认同步</h2>
+        <p class="modal-sub" id="syncSub"></p>
+      </div>
+      <button class="icon-btn" id="syncCloseBtn" aria-label="关闭">&times;</button>
+    </div>
+    <div class="modal-body" id="syncBody"></div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" id="syncCancelBtn">取消</button>
+      <button class="btn btn-primary" id="syncConfirmBtn">确认同步</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-mask" id="featuresMask" hidden>
+  <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="featuresTitle">
+    <div class="modal-head">
+      <div>
+        <h2 id="featuresTitle">功能配置</h2>
+        <p class="modal-sub" id="featuresSub"></p>
+      </div>
+      <button class="icon-btn" id="featuresCloseBtn" aria-label="关闭">&times;</button>
+    </div>
+    <nav class="feat-tabs" id="featTabs">
+      <button class="feat-tab active" data-tab="apps">一条龙运行</button>
+      <button class="feat-tab" data-tab="plans">体力计划</button>
+      <button class="feat-tab" data-tab="notorious">恶名狩猎</button>
+      <button class="feat-tab" data-tab="roomTeams">防卫战上阵</button>
+      <button class="feat-tab" data-tab="teams">预备编队</button>
+    </nav>
+    <div class="modal-body" id="featuresBody"></div>
+    <div class="modal-foot">
+      <span class="form-note" id="featDirty" hidden>有未保存的修改</span>
+      <button class="btn btn-ghost" id="featuresCancelBtn">取消</button>
+      <button class="btn btn-primary" id="featuresSaveBtn">保存配置</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-mask" id="pickerMask" hidden>
+  <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="pickerTitle">
+    <div class="modal-head">
+      <div>
+        <h2 id="pickerTitle">选择文件夹</h2>
+        <p class="modal-sub" id="pickerSub">单击选中文件夹，双击进入；也可直接粘贴路径后点“进入”</p>
+      </div>
+      <button class="icon-btn" id="pickerCloseBtn" aria-label="关闭">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="picker-nav">
+        <button class="btn btn-ghost" id="pickerUpBtn">上一级</button>
+        <input class="check-dir" id="pickerPath" type="text" placeholder="可直接粘贴目录路径">
+        <button class="btn btn-ghost" id="pickerGoBtn">进入</button>
+      </div>
+      <div class="picker-list" id="pickerList"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" id="pickerCancelBtn">取消</button>
+      <button class="btn btn-primary" id="pickerSelectBtn">选定文件夹</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-mask" id="imageMask" hidden>
+  <div class="modal modal-image" role="dialog" aria-modal="true" aria-labelledby="imageTitle">
+    <div class="modal-head">
+      <div>
+        <h2 id="imageTitle">截图预览</h2>
+        <p class="modal-sub" id="imageSub"></p>
+      </div>
+      <button class="icon-btn" id="imageCloseBtn" aria-label="关闭">&times;</button>
+    </div>
+    <div class="modal-body image-body">
+      <div class="image-loading" id="imageLoading">加载中...</div>
+      <img id="imagePreview" alt="截图预览" hidden>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

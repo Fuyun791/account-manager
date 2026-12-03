@@ -1,0 +1,29 @@
+{
+  "name": "防卫战-四属式舆",
+  "desc": "对应 update_fangwei_config.py：只开四属式舆防卫战和通知。",
+  "app_list": [
+    {"app_id": "redemption_code", "enabled": false},
+    {"app_id": "email", "enabled": false},
+    {"app_id": "random_play", "enabled": false},
+    {"app_id": "scratch_card", "enabled": false},
+    {"app_id": "coffee", "enabled": false},
+    {"app_id": "notorious_hunt", "enabled": false},
+    {"app_id": "charge_plan", "enabled": false},
+    {"app_id": "city_fund", "enabled": false},
+    {"app_id": "engagement_reward", "enabled": false},
+    {"app_id": "ridu_weekly", "enabled": false},
+    {"app_id": "four_shiyu_defense", "enabled": true},
+    {"app_id": "shiyu_defense", "enabled": false},
+    {"app_id": "drive_disc_dismantle", "enabled": false},
+    {"app_id": "lost_void", "enabled": false},
+    {"app_id": "withered_domain", "enabled": false},
+    {"app_id": "intel_board", "enabled": false},
+    {"app_id": "notify", "enabled": true},
+    {"app_id": "life_on_line", "enabled": false},
+    {"app_id": "suibian_temple", "enabled": false},
+    {"app_id": "trigrams_collection", "enabled": false},
+    {"app_id": "world_patrol", "enabled": false},
+    {"app_id": "event", "enabled": false}
+  ],
+  "files": {}
+}

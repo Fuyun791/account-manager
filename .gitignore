@@ -1,0 +1,24 @@
+# 本机配置：含访问 token、绝对路径、检查脚本路径
+config.json
+*.bak
+
+# 本机运行数据：UID、月卡记录、截图
+data/
+
+# 运行日志与进程文件
+server.log
+server.pid
+*.log
+
+# Python 缓存与虚拟环境
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 按要求不上传测试
+test/
+
+# 编辑器与系统文件
+.DS_Store
+Thumbs.db

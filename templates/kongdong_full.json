@@ -1,0 +1,60 @@
+{
+  "name": "空洞-恶名狩猎+迷失之地",
+  "desc": "对应 update_kongdong_config.py：写入恶名狩猎 9 条计划、迷失之地配置，并在缺失时创建防护_copy.yml。",
+  "app_list": [
+    {"app_id": "redemption_code", "enabled": false},
+    {"app_id": "email", "enabled": false},
+    {"app_id": "random_play", "enabled": false},
+    {"app_id": "scratch_card", "enabled": false},
+    {"app_id": "coffee", "enabled": false},
+    {"app_id": "notorious_hunt", "enabled": true},
+    {"app_id": "charge_plan", "enabled": false},
+    {"app_id": "city_fund", "enabled": false},
+    {"app_id": "engagement_reward", "enabled": false},
+    {"app_id": "ridu_weekly", "enabled": false},
+    {"app_id": "drive_disc_dismantle", "enabled": false},
+    {"app_id": "lost_void", "enabled": true},
+    {"app_id": "withered_domain", "enabled": false},
+    {"app_id": "intel_board", "enabled": false},
+    {"app_id": "shiyu_defense", "enabled": false},
+    {"app_id": "shiyu_defense_four", "enabled": false},
+    {"app_id": "notify", "enabled": true},
+    {"app_id": "life_on_line", "enabled": false},
+    {"app_id": "suibian_temple", "enabled": false},
+    {"app_id": "trigrams_collection", "enabled": false},
+    {"app_id": "world_patrol", "enabled": false},
+    {"app_id": "event", "enabled": false}
+  ],
+  "files": {
+    "one_dragon/notorious_hunt.yml": {
+      "plan_list": [
+        {"tab_name": "训练", "category_name": "恶名狩猎", "mission_type_name": "猎血清道夫", "mission_name": null, "level": "等级Lv.30", "predefined_team_idx": 0, "auto_battle_config": "全配队通用", "run_times": 0, "plan_times": 1, "notorious_hunt_buff_num": 1},
+        {"tab_name": "训练", "category_name": "恶名狩猎", "mission_type_name": "魇缚者·叶释渊", "mission_name": null, "level": "等级Lv.30", "predefined_team_idx": 0, "auto_battle_config": "全配队通用", "run_times": 0, "plan_times": 1, "notorious_hunt_buff_num": 1},
+        {"tab_name": "训练", "category_name": "恶名狩猎", "mission_type_name": "彷徨猎手", "mission_name": null, "level": "等级Lv.30", "predefined_team_idx": 0, "auto_battle_config": "全配队通用", "run_times": 0, "plan_times": 1, "notorious_hunt_buff_num": 1},
+        {"tab_name": "训练", "category_name": "恶名狩猎", "mission_type_name": "秽息司祭", "mission_name": null, "level": "等级Lv.30", "predefined_team_idx": 0, "auto_battle_config": "全配队通用", "run_times": 1, "plan_times": 1, "notorious_hunt_buff_num": 1},
+        {"tab_name": "训练", "category_name": "恶名狩猎", "mission_type_name": "未知复合侵蚀体", "mission_name": null, "level": "等级Lv.30", "predefined_team_idx": 0, "auto_battle_config": "全配队通用", "run_times": 1, "plan_times": 1, "notorious_hunt_buff_num": 1},
+        {"tab_name": "训练", "category_name": "恶名狩猎", "mission_type_name": "初生死路屠夫", "mission_name": null, "level": "等级Lv.30", "predefined_team_idx": 0, "auto_battle_config": "全配队通用", "run_times": 1, "plan_times": 1, "notorious_hunt_buff_num": 1},
+        {"tab_name": "训练", "category_name": "恶名狩猎", "mission_type_name": "冥宁芙·双子", "mission_name": null, "level": "等级Lv.30", "predefined_team_idx": 0, "auto_battle_config": "全配队通用", "run_times": 0, "plan_times": 1, "notorious_hunt_buff_num": 1},
+        {"tab_name": "训练", "category_name": "恶名狩猎", "mission_type_name": "「霸主侵蚀体·庞培」", "mission_name": null, "level": "等级Lv.30", "predefined_team_idx": 0, "auto_battle_config": "全配队通用", "run_times": 0, "plan_times": 1, "notorious_hunt_buff_num": 1},
+        {"tab_name": "训练", "category_name": "恶名狩猎", "mission_type_name": "牲鬼·布林格", "mission_name": null, "level": "等级Lv.30", "predefined_team_idx": 0, "auto_battle_config": "全配队通用", "run_times": 0, "plan_times": 1, "notorious_hunt_buff_num": 1}
+      ]
+    },
+    "one_dragon/lost_void.yml": {
+      "mission_name": "矩阵行动",
+      "daily_plan_times": 1,
+      "challenge_config": "防护_copy"
+    }
+  },
+  "shared_files": {
+    "lost_void_challenge/防护_copy.yml": {
+      "auto_battle": "全配队通用",
+      "region_type_priority": ["战斗-武备", "挑战-无伤", "偶遇事件", "邦布商店", "挚交会谈", "战斗-道中危机", "战斗-终结之役", "战斗-硬币", "战斗-鸣徽", "挑战-限时", "挑战-收割", "挑战-无伤"],
+      "artifact_priority": ["叶瞬光 匣珥瞬光", "叶瞬光", "仪玄", "防护", "强攻", "绝境", "通用 BUG盾", "终结 疗愈竖琴"],
+      "period_buff_no": "第三个",
+      "artifact_priority_2": ["强攻", "支援", "通用", "命破", "异常", "击破"],
+      "predefined_team_idx": 1,
+      "manually_choose_agent": true,
+      "team_info": ["yeshunguang", "zhao", "sunna"]
+    }
+  }
+}
