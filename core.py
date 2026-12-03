@@ -40,6 +40,26 @@ FIELD_KEYS = {f["key"] for f in FIELD_DEFS}
 SECRET_KEYS = {"password"}
 BOOL_KEYS = {"use_custom_win_title"}
 
+# OneDragon 的 config.get(key, default) 只在 key 不存在时才用默认值。
+# 显式写入 '' 会覆盖默认值：game_region='' 会让窗口标题变成 ZenlessZoneZero，
+# 而国服窗口实际是「绝区零」，导致「等待游戏打开」一直重试。
+ACCOUNT_DEFAULTS = {
+    "game_region": "cn",
+    "game_language": "cn",
+    "platform": "PC",
+}
+
+
+def normalize_account_values(values):
+    """把账号字段中的空值替换为 OneDragon 默认值，返回新 dict。"""
+    out = {}
+    for key, value in values.items():
+        if key in ACCOUNT_DEFAULTS and (value is None or str(value).strip() == ""):
+            out[key] = ACCOUNT_DEFAULTS[key]
+        else:
+            out[key] = value
+    return out
+
 REGION_LABELS = {
     "cn": "国服", "cnb": "B服", "us": "美服", "eu": "欧服",
     "asia": "亚服", "twhkmo": "港澳台服",

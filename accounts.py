@@ -13,7 +13,8 @@ from core import (BASE_DIR, INSTANCE_RE, FIELD_DEFS, FIELD_KEYS, SECRET_KEYS, BO
                   registry_path, parse_instance_registry, append_instance_registry,
                   instance_path, mask, registry_active_map, registry_active_in_od_map,
                   set_instance_active, set_instance_active_in_od, _format_field,
-                  normalize_game_path, resolve_check_python, registry_name_map)
+                  normalize_game_path, normalize_account_values, resolve_check_python,
+                  registry_name_map)
 
 def collect_instance(cfg, folder, detail=False, active_map=None, active_in_od_map=None,
                      name_map=None):
@@ -24,7 +25,7 @@ def collect_instance(cfg, folder, detail=False, active_map=None, active_in_od_ma
         active_in_od_map = registry_active_in_od_map(cfg)
     if name_map is None:
         name_map = registry_name_map(cfg)
-    acc = read_flat_yaml(folder / "game_account.yml")
+    acc = normalize_account_values(read_flat_yaml(folder / "game_account.yml"))
     notify = read_flat_yaml(folder / "notify.yml")
     record_dir = folder / "app_run_record"
     records = sorted(record_dir.glob("*.yml")) if record_dir.is_dir() else []
@@ -463,7 +464,7 @@ def build_sync_plan(src, dst):
         target_folder = dst["root_path"] / f"{idx:02d}"
         src_file = src["root_path"] / item["id"] / "game_account.yml"
         src_acc = read_flat_yaml(src_file)
-        values = {k: str(src_acc.get(k, "")) for k in SYNC_FIELDS}
+        values = normalize_account_values({k: str(src_acc.get(k, "")) for k in SYNC_FIELDS})
 
         # 功能配置差异（整体文件比较，只标记新增/不同，不展示内容）
         src_configs = collect_sync_configs(src["root_path"] / item["id"])
@@ -520,7 +521,7 @@ def execute_sync(src, dst, plan, ids=None):
         src_folder = src["root_path"] / entry["id"]
         src_file = src_folder / "game_account.yml"
         src_acc = read_flat_yaml(src_file)
-        values = {k: src_acc.get(k, "") for k in SYNC_FIELDS}
+        values = normalize_account_values({k: src_acc.get(k, "") for k in SYNC_FIELDS})
 
         if not folder.is_dir():
             folder.mkdir(parents=True, exist_ok=True)

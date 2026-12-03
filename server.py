@@ -7,6 +7,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 from core import (STATIC_DIR, FIELD_DEFS, FIELD_KEYS, BOOL_KEYS, SECRET_KEYS,
                   INSTANCE_RE, load_config, app_context, set_app_root,
+                  normalize_account_values,
                   instance_path, read_flat_yaml, write_flat_yaml,
                   read_top_int_list, write_top_int_list, write_top_bools,
                   set_instance_active, set_instance_active_in_od)
@@ -324,7 +325,8 @@ class Handler(BaseHTTPRequestHandler):
                     else:
                         clean[key] = "" if value is None else str(value)
                 if clean:
-                    write_flat_yaml(folder / "game_account.yml", clean)
+                    write_flat_yaml(folder / "game_account.yml",
+                                    normalize_account_values(clean))
                 self._json({"ok": True,
                             "instance": collect_instance(app, folder, detail=True)})
             else:
