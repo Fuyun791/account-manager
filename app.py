@@ -59,6 +59,7 @@ from accounts import (
     load_uid_records, save_uid_record, uid_info,
     collect_instance, list_instances, create_instance,
     SYNC_FIELDS, SYNC_LABELS, build_sync_plan, execute_sync,
+    apply_sync_app_list, resolve_sync_template,
 )
 # 功能配置
 from features import (

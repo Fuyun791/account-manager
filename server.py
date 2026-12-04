@@ -14,7 +14,8 @@ from core import (STATIC_DIR, FIELD_DEFS, FIELD_KEYS, BOOL_KEYS, SECRET_KEYS,
 from accounts import (list_instances, collect_instance, create_instance,
                       load_card_expire, scan_card_expire, clear_card_expire,
                       scan_uid, clear_uid_record,
-                      build_sync_plan, execute_sync)
+                      build_sync_plan, execute_sync, apply_sync_app_list,
+                      resolve_sync_template)
 from features import feature_config, parse_yaml_list, write_yaml_list
 from checks import (run_check_tool, read_check_report, check_image, normalize_threshold,
                     load_compendium_options, run_city_gift_check, city_gift_context)
@@ -200,10 +201,12 @@ class Handler(BaseHTTPRequestHandler):
                 if src["id"] == dst["id"]:
                     self._json({"error": "源和目标不能是同一个应用"}, 400)
                     return
-                plan = build_sync_plan(src, dst)
+                plan = build_sync_plan(src, dst, cfg)
+                template_id = resolve_sync_template(cfg, dst["id"])
                 if path == "/api/sync":
                     self._json({"ok": True, "from": src["id"], "to": dst["id"],
-                                "fromName": src["name"], "toName": dst["name"], "plan": plan})
+                                "fromName": src["name"], "toName": dst["name"],
+                                "template": template_id, "plan": plan})
                 else:
                     selected = data.get("ids")
                     if selected is not None:
@@ -212,8 +215,11 @@ class Handler(BaseHTTPRequestHandler):
                             return
                         selected = {str(x) for x in selected}
                     applied = execute_sync(src, dst, plan, selected)
+                    app_list_result = apply_sync_app_list(dst, plan, selected, cfg)
                     self._json({"ok": True, "from": src["id"], "to": dst["id"],
-                                "applied": applied})
+                                "applied": applied,
+                                "template": app_list_result["template"],
+                                "appListApplied": app_list_result["applied"]})
             elif len(parts) == 5 and parts[:2] == ["api", "instance"] and parts[4] == "reveal":
                 # /api/instance/{app}/{id}/reveal
                 app = app_context(cfg, parts[2])

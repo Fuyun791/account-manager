@@ -1,5 +1,6 @@
 """账号实例：收集、创建、启用状态、小月卡到期、账号同步。"""
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -15,6 +16,7 @@ from core import (BASE_DIR, INSTANCE_RE, FIELD_DEFS, FIELD_KEYS, SECRET_KEYS, BO
                   set_instance_active, set_instance_active_in_od, _format_field,
                   normalize_game_path, normalize_account_values, resolve_check_python,
                   registry_name_map)
+from features import parse_yaml_list, write_yaml_list
 
 def collect_instance(cfg, folder, detail=False, active_map=None, active_in_od_map=None,
                      name_map=None):
@@ -408,7 +410,8 @@ SYNC_LABELS = {
 # 启动的功能在 one_dragon/_group.yml 的 app_list 中，各软件由模板定义、互不相同，故明确排除。
 SYNC_CONFIG_SKIP = {
     "game_account.yml",                  # 身份字段已单独同步
-    "one_dragon/_group.yml",             # 启动的功能：由各软件模板决定，不随同步复制
+    "one_dragon/_group.yml",             # 启动的功能：同步后按目标软件模板设置，不复制源文件
+    "one_dragon/charge_plan.yml",        # 体力计划属于日常软件，不同软件不共用，不随同步复制
 }
 # 运行记录（最近运行时间/通知状态等）不是配置，不复制，避免污染目标账号的运行状态
 SYNC_CONFIG_SKIP_DIRS = {"app_run_record"}
@@ -452,8 +455,12 @@ def config_label(rel):
     return SYNC_CONFIG_LABELS.get(rel, rel)
 
 
-def build_sync_plan(src, dst):
-    """按实例编号配对，生成从 src 同步到 dst 的计划（不写盘）。"""
+def build_sync_plan(src, dst, cfg=None):
+    """按实例编号配对，生成从 src 同步到 dst 的计划（不写盘）。
+
+    除身份/功能配置差异外，还会检查目标「启动的功能」是否符合目标软件模板；
+    不符合时即使其它项都一致也标记为 changed，避免这类账号在同步列表里消失。
+    """
     src_items = list_instances(src)
     dst_active = registry_active_map(dst)
     plan = []
@@ -476,6 +483,19 @@ def build_sync_plan(src, dst):
             elif src_path.read_bytes() != dst_path.read_bytes():
                 config_diffs.append({"path": rel, "label": config_label(rel), "change": "更新"})
 
+        # 启动的功能：不复制来源，但要检查是否符合目标软件模板（缺失也算不符合）
+        want_apps = template_enabled_apps(cfg, dst["id"])
+        have_apps = set()
+        group_path = target_folder / "one_dragon" / "_group.yml"
+        if group_path.is_file():
+            for app_item in parse_yaml_list(group_path, "app_list")[0]:
+                if str(app_item.get("enabled", "")).strip().lower() in ("true", "1"):
+                    have_apps.add(str(app_item.get("app_id", "")))
+        template_diff = bool(want_apps) and want_apps != have_apps
+        if template_diff:
+            config_diffs.append({"path": "one_dragon/_group.yml", "label": "启动功能",
+                                 "change": "按模板设置"})
+
         if target_folder.is_dir():
             dst_acc = read_flat_yaml(target_folder / "game_account.yml")
             diffs = []
@@ -488,7 +508,7 @@ def build_sync_plan(src, dst):
                     old, new = mask(old), mask(new)
                 if old != new:
                     diffs.append({"key": k, "label": SYNC_LABELS[k], "old": old, "new": new})
-            status = "changed" if (diffs or config_diffs) else "same"
+            status = "changed" if (diffs or config_diffs or template_diff) else "same"
         else:
             diffs = [{"key": k, "label": SYNC_LABELS[k], "old": "",
                       "new": mask(values[k]) if k in ("password", "account") else values[k]}
@@ -498,6 +518,7 @@ def build_sync_plan(src, dst):
         plan.append({
             "id": item["id"], "idx": idx, "name": item.get("name", item["id"]),
             "status": status, "diffs": diffs, "configDiffs": config_diffs,
+            "templateDiff": template_diff,
             "account": item["accountMasked"], "region": item["regionLabel"],
             "dstActive": dst_active.get(str(idx), False),
         })
@@ -538,5 +559,73 @@ def execute_sync(src, dst, plan, ids=None):
             shutil.copy2(src_path, dst_path)
         applied.append(entry["id"])
     return applied
+
+
+TEMPLATE_DIR = BASE_DIR / "templates"
+
+
+def resolve_sync_template(cfg, app_id):
+    """目标软件对应的配置模板 ID：优先 cfg.sync_templates，否则按 ID 前缀匹配。
+
+    例如 daily→daily_tuoguan、kongdong→kongdong_full、fangwei→fangwei。
+    kongdong_full / kongdong_only_notorious 的 app_list 相同，取排序靠前者即可。
+    """
+    configured = (cfg or {}).get("sync_templates", {}).get(app_id, "")
+    if configured:
+        return str(configured)
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", str(app_id or "")):
+        return ""
+    candidates = sorted(p.stem for p in TEMPLATE_DIR.glob("*.json"))
+    for tid in candidates:
+        if tid == app_id or tid.startswith(f"{app_id}_"):
+            return tid
+    return ""
+
+
+def template_enabled_apps(cfg, app_id):
+    """目标软件模板里启用的 app_id 集合；没有可用模板时返回空集合。"""
+    template_id = resolve_sync_template(cfg, app_id)
+    if not template_id or not re.fullmatch(r"[A-Za-z0-9_-]+", template_id):
+        return set()
+    path = TEMPLATE_DIR / f"{template_id}.json"
+    if not path.is_file():
+        return set()
+    try:
+        content = json.loads(path.read_text(encoding="utf-8-sig"))
+    except Exception:
+        return set()
+    return {str(x.get("app_id")) for x in (content.get("app_list") or [])
+            if isinstance(x, dict) and x.get("app_id") and x.get("enabled")}
+
+
+def apply_sync_app_list(dst, plan, ids, cfg):
+    """同步后按目标软件模板设置「启动的功能」app_list，只改这一项，不覆盖其它配置。
+
+    返回 {"template": 模板ID, "applied": [实例ID...]}；没有可用模板时 template 为空。
+    """
+    template_id = resolve_sync_template(cfg, dst["id"])
+    result = {"template": template_id, "applied": []}
+    if not template_id or not re.fullmatch(r"[A-Za-z0-9_-]+", template_id):
+        return result
+    template_file = TEMPLATE_DIR / f"{template_id}.json"
+    if not template_file.is_file():
+        return result
+    try:
+        content = json.loads(template_file.read_text(encoding="utf-8-sig"))
+    except Exception:
+        return result
+    app_list = content.get("app_list")
+    if not isinstance(app_list, list):
+        return result
+    items = [{"app_id": x.get("app_id", ""), "enabled": bool(x.get("enabled", False))}
+             for x in app_list if isinstance(x, dict) and x.get("app_id")]
+    for entry in plan:
+        if ids is not None and entry["id"] not in ids:
+            continue
+        group = dst["root_path"] / f"{entry['idx']:02d}" / "one_dragon" / "_group.yml"
+        group.parent.mkdir(parents=True, exist_ok=True)
+        write_yaml_list(group, "app_list", items, field_order=["app_id", "enabled"])
+        result["applied"].append(entry["id"])
+    return result
 
 

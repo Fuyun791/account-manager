@@ -73,7 +73,9 @@ def write_yaml_list(path, root_key, items, field_order=None, nested_keys=()):
                     body.append(f"  - {_format_scalar(sub)}")
             else:
                 prefix = "- " if first else "  "
-                body.append(f"{prefix}{k}: {_format_scalar(v)}")
+                # 布尔值写成 OneDragon 习惯的 true/false，而不是 Python 的 True/False
+                value = _format_scalar(v, raw=True) if isinstance(v, bool) else _format_scalar(v)
+                body.append(f"{prefix}{k}: {value}")
                 first = False
     backup_file(path)
     new_lines = (lines[:start] if start is not None else []) + body + (lines[end:] if start is not None else [])

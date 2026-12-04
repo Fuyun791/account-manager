@@ -1,6 +1,6 @@
 const TOKEN = document.querySelector('meta[name="api-token"]').content;
 const state = {
-  apps: [], fields: [], activeApp: null, instances: [], root: '', current: null,
+  apps: [], fields: [], activeApp: null, instances: [], root: '', roots: {}, current: null,
   view: 'accounts', cache: {}, activeFilter: 'enabled', syncTarget: null, syncPlan: null,
   revealAll: false, revealed: {}, checkFolder: '', checkImageUrls: [],
   cityLoaded: false, cityClaimable: null,
@@ -52,6 +52,7 @@ async function preloadTabCounts() {
     try {
       const data = await api(`/api/instances?app=${encodeURIComponent(app.id)}`);
       state.cache[app.id] = data.instances;
+      state.roots[app.id] = data.root;
     } catch (e) { /* 单个应用加载失败不影响其他 tab */ }
   }));
   renderTabs();
@@ -98,12 +99,15 @@ function switchView(view) {
 async function loadInstances(force = false) {
   if (!state.activeApp) return;
   if (!force && state.cache[state.activeApp]) {
+    // 缓存的是实例列表；root 必须跟随当前 tab，否则空洞 tab 会显示日常的路径。
+    state.root = state.roots[state.activeApp] || state.root;
     applyInstances(state.cache[state.activeApp]);
     return;
   }
   try {
     const data = await api(`/api/instances?app=${encodeURIComponent(state.activeApp)}`);
     state.cache[data.app] = data.instances;
+    state.roots[data.app] = data.root;
     state.root = data.root;
     applyInstances(data.instances);
     renderTabs();
@@ -125,6 +129,7 @@ async function updateAppRoot(root) {
       method: 'POST', body: JSON.stringify({ app: state.activeApp, root })
     });
     state.root = data.root;
+    state.roots[state.activeApp] = data.root;
     state.cache = {};
     state.revealAll = false;
     state.revealed = {};
@@ -211,7 +216,7 @@ function render() {
   const app = state.apps.find((a) => a.id === state.activeApp);
   $('statRoot').textContent = app ? app.desc : '本地 YAML';
   $('rootAppName').textContent = app ? app.name : '当前软件';
-  $('rootPath').textContent = state.root || '未设置';
+  $('rootPath').textContent = state.roots[state.activeApp] || state.root || '未设置';
   $('syncBar').hidden = state.activeApp !== 'daily';
 
   const items = filtered();
@@ -378,7 +383,7 @@ async function openSync(toApp) {
     state.syncTarget = toApp;
     state.syncPlan = data.plan;
     $('syncTitle').textContent = `同步到${data.toName}`;
-    $('syncSub').textContent = `从${data.fromName}按实例编号配对，同步账号身份与功能配置；「启动的功能」不覆盖，由各软件模板决定`;
+    $('syncSub').textContent = `从${data.fromName}按实例编号配对，同步账号身份与功能配置；体力计划不复制，「启动的功能」按${data.toName}模板${data.template ? `（${data.template}）` : ''}设置`;
 
     const changes = data.plan.filter((p) => p.status !== 'same');
     if (!changes.length) {
@@ -1141,7 +1146,12 @@ async function chooseFolder(targetId = 'checkDir') {
   const btn = targetId === 'cityDir' ? $('cityPickBtn')
     : targetId === 'templateRoot' ? $('templatePickBtn')
     : targetId === 'appRoot' ? $('rootPickBtn') : $('checkPickBtn');
-  const initial = $(targetId).value.trim();
+  const originalLabel = btn.textContent;
+  // 配置目录只在 rootPath 里展示，没有同名的 input；用 state.root 作为初始路径。
+  const targetInput = $(targetId);
+  const initial = targetInput
+    ? targetInput.value.trim()
+    : (targetId === 'appRoot' ? (state.roots[state.activeApp] || state.root || '') : '');
   btn.disabled = true;
   btn.textContent = '选择中...';
   try {
@@ -1169,7 +1179,7 @@ async function chooseFolder(targetId = 'checkDir') {
     toast(`选择文件夹失败：${e.message}`, true);
   } finally {
     btn.disabled = false;
-    btn.textContent = '选择文件夹';
+    btn.textContent = originalLabel;
   }
 }
 

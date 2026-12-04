@@ -71,6 +71,8 @@ def enabled_accounts_for_tool(cfg, tool_id):
     """取该检查工具关联软件的「参与运行」账号编号集合。
 
     关联的软件由 check_tools.{tool_id}.app 指定（如 stamina→daily、bounty→kongdong）。
+    注意：悬赏检查的账号基线必须取 kongdong（ZZZ-OD-kongdong/config），
+    不能用 daily / ZZZ-OD 的账号集合——两个软件的账号启用与编号并不一致。
     返回规范化为两位数字的编号集合；无法确定的工具返回空集合。
     """
     tools = cfg.get("check_tools", {})
