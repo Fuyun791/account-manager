@@ -35,6 +35,9 @@
     </div>
     <div class="check-controls">
       <input class="check-dir" id="checkDir" type="text" placeholder="截图目录（留空用默认）">
+      <label class="check-threshold" id="thresholdWrap" title="当前体力达到该值判为异常；默认 60">
+        体力阈值 <input id="checkThreshold" type="number" min="1" max="999" step="1" value="60">
+      </label>
       <button class="btn btn-ghost" id="checkPickBtn" title="打开系统文件夹选择窗口">选择文件夹</button>
       <button class="btn btn-ghost" id="checkReportBtn" title="读取该目录下 report 里已保存的结果">读取报告</button>
       <button class="btn btn-primary" id="checkRunBtn">开始检查</button>
@@ -42,6 +45,18 @@
     </div>
     <div class="check-result" id="checkResult" hidden>
       <div class="check-summary" id="checkSummary"></div>
+      <div class="run-accounts" id="runAccountsWrap" hidden>
+        <div class="run-accounts-head">
+          <strong>运行有问题的账号</strong>
+          <span class="check-hint">已按检查结果自动填入，可自由修改（空格 / 逗号分隔）</span>
+        </div>
+        <div class="run-accounts-row">
+          <input class="run-accounts-input" id="runAccountsInput" type="text"
+                 placeholder="例如：01 02 03">
+          <button class="btn btn-primary" id="runAccountsBtn">运行空洞</button>
+        </div>
+        <div class="run-accounts-hint" id="runAccountsHint"></div>
+      </div>
       <div class="bad-section">
         <div class="bad-section-head">
           <strong>需要处理的账号</strong>

@@ -601,10 +601,10 @@ function renderFeaturesBody() {
       <button class="btn btn-ghost" id="addPlanBtn">+ 新增体力计划</button>`;
   } else if (featState.tab === 'roomTeams') {
     const rooms = ['第一间', '第二间', '第三间'];
-    // 与 OneDragon 软件界面一致：固定显示 7 行。没有 team.yml 时用占位名「编队1~7」。
+    // 与 OneDragon 软件界面一致：固定显示 14 行。没有 team.yml 时用占位名「编队1~14」。
     // 关键：OneDragon 按编队下标 idx（= team_list 数组位置，从 0 开始）匹配，不是按队名匹配。
     // 这里勾选的 ti 直接写入 room_team_idx_list，软件运行时用 get_team_by_idx(idx) 取编队。
-    const shown = Array.from({ length: 7 }, (_, i) => ({
+    const shown = Array.from({ length: 14 }, (_, i) => ({
       name: d.teams[i]?.name || `编队${i + 1}`
     }));
     const checked = d.roomTeams || [-1, -1, -1];
@@ -996,14 +996,61 @@ $('modalMask').addEventListener('click', (e) => { if (e.target === $('modalMask'
 let checkTool = 'stamina';
 let reportSeq = 0;  // 防止切换目录时的旧请求覆盖新结果
 const checkDefaults = {};
+const STAMINA_THRESHOLD_KEY = 'am_stamina_threshold_v2';
+let runAccountsEdited = false;  // 用户是否手动改过运行账号框（改过就不再自动填入）
+
+// 体力阈值：默认 60；本地记忆上次设置，非法输入回退默认值。
+function initCheckThreshold() {
+  let saved = 60;
+  try { saved = Number(localStorage.getItem(STAMINA_THRESHOLD_KEY)) || 60; } catch (e) { /* ignore */ }
+  $('checkThreshold').value = String(saved >= 1 && saved <= 999 ? Math.round(saved) : 60);
+}
+function getCheckThreshold() {
+  const n = Number($('checkThreshold').value);
+  return Number.isFinite(n) && n >= 1 && n <= 999 ? Math.round(n) : 60;
+}
 
 async function initCheckTools() {
+  initCheckThreshold();
   try {
     const data = await api('/api/check/defaults', { method: 'POST', body: '{}' });
     Object.assign(checkDefaults, data.tools || {});
     setCheckDir(checkTool);
   } catch (e) {
     $('checkHint').textContent = '默认目录加载失败，可手动输入';
+  }
+}
+
+// 悬赏检查：把可编辑框里的账号名转换为 idx 并启动对应软件
+async function runSelectedAccounts() {
+  const names = $('runAccountsInput').value.trim();
+  const hint = $('runAccountsHint');
+  hint.className = 'run-accounts-hint';
+  if (!names) {
+    hint.textContent = '请先输入账号名（例如：01 02 03）';
+    hint.className = 'run-accounts-hint error';
+    return;
+  }
+  const app = (checkDefaults[checkTool] || {}).app || 'kongdong';
+  const btn = $('runAccountsBtn');
+  btn.disabled = true;
+  hint.textContent = '正在启动…';
+  try {
+    const data = await api('/api/run-accounts', {
+      method: 'POST', body: JSON.stringify({ app, names })
+    });
+    if (data.ok) {
+      hint.textContent = `已启动 ${data.names.join(' ')}（idx: ${data.ids.join(',')}）· ${data.appName} · 请勿动鼠标键盘`;
+      hint.className = 'run-accounts-hint ok';
+    } else {
+      hint.textContent = data.error || '启动失败';
+      hint.className = 'run-accounts-hint error';
+    }
+  } catch (e) {
+    hint.textContent = `启动失败：${e.message}`;
+    hint.className = 'run-accounts-hint error';
+  } finally {
+    btn.disabled = false;
   }
 }
 
@@ -1046,7 +1093,9 @@ async function loadStoredReport() {
   }
   try {
     const data = await api('/api/check/report', {
-      method: 'POST', body: JSON.stringify({ tool: checkTool, folder })
+      method: 'POST', body: JSON.stringify({
+        tool: checkTool, folder, threshold: getCheckThreshold()
+      })
     });
     if (seq !== reportSeq) return;  // 目录已再次变化，丢弃旧结果
     clearCheckImages();
@@ -1066,6 +1115,9 @@ function switchCheckTool(tool) {
   document.querySelectorAll('#checkTabs .check-tab').forEach((b) => {
     b.classList.toggle('active', b.dataset.tool === tool);
   });
+  $('thresholdWrap').hidden = tool !== 'stamina';  // 阈值只对体力检查有意义
+  $('runAccountsWrap').hidden = tool !== 'bounty';  // 运行账号只对悬赏检查有意义
+  if (tool === 'bounty') runAccountsEdited = false;  // 进入悬赏检查时允许重新自动填入
   setCheckDir(tool);
   $('checkResult').hidden = true;
 }
@@ -1183,7 +1235,9 @@ async function runCheck() {
   $('checkResult').hidden = true;
   try {
     const data = await api('/api/check', {
-      method: 'POST', body: JSON.stringify({ tool: checkTool, folder })
+      method: 'POST', body: JSON.stringify({
+        tool: checkTool, folder, threshold: getCheckThreshold()
+      })
     });
     reportSeq++;  // 作废可能还在进行中的报告读取
     clearCheckImages();
@@ -1264,11 +1318,20 @@ function closeImageModal() {
 
 function renderCheckResult(data) {
   $('checkResult').hidden = false;
+  // 悬赏检查：把有问题的账号名默认填入可编辑框；用户已手动改过则不覆盖
+  if (checkTool === 'bounty') {
+    $('runAccountsWrap').hidden = false;
+    if (!runAccountsEdited) {
+      const names = data.bad.map((a) => String(a.account || '').trim()).filter(Boolean);
+      $('runAccountsInput').value = names.join(' ');
+    }
+  }
   const badSet = new Set(data.bad.map((a) => a.account));
   $('checkSummary').innerHTML = `
     <span class="source">${data.source === 'report'
       ? `已保存报告 · ${escapeHtml(data.reportTime || '')}`
       : '本次检查'}</span>
+    ${data.threshold ? `<span>体力阈值 <b>${escapeHtml(String(data.threshold))}</b></span>` : ''}
     <span>截图 <b>${data.total_images}</b></span>
     <span>账号 <b>${data.total_accounts}</b></span>
     <span class="bad">待处理 <b>${data.bad_count}</b></span>
@@ -1538,6 +1601,15 @@ function renderActiveFilter() {
 $('searchInput').addEventListener('input', render);
 $('checkRunBtn').addEventListener('click', runCheck);
 $('checkReportBtn').addEventListener('click', loadStoredReport);
+$('runAccountsBtn').addEventListener('click', runSelectedAccounts);
+$('runAccountsInput').addEventListener('input', () => { runAccountsEdited = true; });
+$('checkThreshold').addEventListener('change', (e) => {
+  const n = Number(e.target.value);
+  const safe = Number.isFinite(n) && n >= 1 && n <= 999 ? Math.round(n) : 60;
+  e.target.value = String(safe);
+  try { localStorage.setItem(STAMINA_THRESHOLD_KEY, String(safe)); } catch (err) { /* ignore */ }
+  loadStoredReport();  // 按新阈值重判已保存的报告，无需重跑识别
+});
 $('checkDir').addEventListener('change', (e) => {
   saveDir('checkDir', e.target.value.trim());
   loadStoredReport();

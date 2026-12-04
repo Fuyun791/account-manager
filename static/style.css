@@ -133,7 +133,34 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.3px; }
   outline: none; border-color: var(--accent); box-shadow: var(--focus);
 }
 .check-controls .btn { white-space: nowrap; }
+.check-threshold {
+  display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto;
+  font-size: 12px; font-weight: 550; color: var(--muted); white-space: nowrap;
+}
+.check-threshold input {
+  width: 64px; border: 1px solid var(--line); border-radius: var(--radius-sm);
+  padding: 8px 8px; font: inherit; font-size: 13px; color: var(--text);
+  background: var(--surface); transition: border-color .16s, box-shadow .16s;
+}
+.check-threshold input:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus); }
 .check-hint { font-size: 12px; color: var(--muted); }
+
+.run-accounts {
+  margin-bottom: 16px; padding: 14px 16px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm);
+}
+.run-accounts-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+.run-accounts-head strong { font-size: 13px; }
+.run-accounts-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.run-accounts-input {
+  flex: 1; min-width: 220px; border: 1px solid var(--line); border-radius: var(--radius-sm);
+  padding: 9px 11px; font: inherit; font-size: 14px; color: var(--text);
+  background: var(--bg); transition: border-color .16s, box-shadow .16s;
+}
+.run-accounts-input:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus); }
+.run-accounts-hint { margin-top: 8px; font-size: 12px; color: var(--muted); min-height: 16px; }
+.run-accounts-hint.error { color: #d64545; }
+.run-accounts-hint.ok { color: #2a9d5b; }
 
 .picker-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 .picker-nav .check-dir { min-width: 0; }

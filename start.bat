@@ -1,4 +1,15 @@
 @echo off
+rem === Request admin privileges ===
+rem OneDragon-Launcher.exe self-elevates via UAC only when its parent is NOT admin.
+rem From a non-elevated background service that ShellExecuteEx fails (error 5) and
+rem the game never starts. Running this service as admin makes the launcher inherit
+rem the admin token and skip its own elevation, so the game launches normally.
+net session >nul 2>&1
+if %errorlevel% neq 0 (
+  echo Requesting administrator privileges...
+  powershell -NoProfile -Command "Start-Process -FilePath '%~f0' -Verb RunAs"
+  exit /b
+)
 cd /d "%~dp0"
 set "PY=.venv\Scripts\python.exe"
 set "PYW=.venv\Scripts\pythonw.exe"

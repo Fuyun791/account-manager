@@ -16,9 +16,10 @@ from accounts import (list_instances, collect_instance, create_instance,
                       scan_uid, clear_uid_record,
                       build_sync_plan, execute_sync)
 from features import feature_config, parse_yaml_list, write_yaml_list
-from checks import (run_check_tool, read_check_report, check_image,
+from checks import (run_check_tool, read_check_report, check_image, normalize_threshold,
                     load_compendium_options, run_city_gift_check, city_gift_context)
 from folders import pick_folder, browse_folders
+from run_accounts import build_run_plan, run_accounts
 from templates import list_templates, save_template, apply_template
 
 # ---------------------------------------------------------------- HTTP
@@ -126,7 +127,8 @@ class Handler(BaseHTTPRequestHandler):
                 tools = cfg.get("check_tools", {})
                 tool = tools.get(tool_id, {})
                 folder = data.get("folder") or tool.get("default_dir", "")
-                self._json(run_check_tool(cfg, tool_id, folder))
+                self._json(run_check_tool(cfg, tool_id, folder,
+                                          normalize_threshold(data.get("threshold"))))
             elif path == "/api/apps/root":
                 self._json(set_app_root(cfg, data.get("app", ""), data.get("root", "")))
             elif path == "/api/templates/save":
@@ -143,7 +145,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(run_city_gift_check(cfg, data.get("folder", "")))
             elif path == "/api/check/report":
                 # 直接读取目录下 report 里已保存的检查结果
-                self._json(read_check_report(cfg, data.get("tool", ""), data.get("folder", "")))
+                self._json(read_check_report(cfg, data.get("tool", ""), data.get("folder", ""),
+                                             normalize_threshold(data.get("threshold"))))
             elif path == "/api/check/image":
                 # 返回检查报告对应的本地截图，供页面显示缩略图 / 打开原图
                 shot = check_image(cfg, data.get("folder", ""), data.get("file", ""))
@@ -155,8 +158,15 @@ class Handler(BaseHTTPRequestHandler):
                 for key, tool in tools.items():
                     if isinstance(tool, dict) and "script" in tool:
                         result[key] = {"name": tool.get("name", key),
-                                       "folder": tool.get("default_dir", "")}
+                                       "folder": tool.get("default_dir", ""),
+                                       "app": tool.get("app", "")}
                 self._json({"ok": True, "tools": result})
+            elif path == "/api/run-accounts/plan":
+                # 只预览：把输入的账号名转成 idx 并检查启动器，不真正启动
+                self._json(build_run_plan(cfg, data.get("app", ""), data.get("names", "")))
+            elif path == "/api/run-accounts":
+                # 真正启动 OneDragon-Launcher.exe --onedragon -i <idx 列表>
+                self._json(run_accounts(cfg, data.get("app", ""), data.get("names", "")))
             elif path == "/api/folder/pick":
                 # 系统原生「浏览文件夹」窗口
                 available, picked, error = pick_folder(cfg, data.get("initial", ""))

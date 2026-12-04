@@ -67,11 +67,15 @@ from features import (
 # 检查工具 / 城募
 from checks import (
     _tool_context, _check_summary, _read_csv_rows, build_check_result,
+    DEFAULT_STAMINA_THRESHOLD, normalize_threshold,
     read_check_report, run_check_tool, check_image,
     load_compendium_options, city_gift_context, run_city_gift_check,
 )
 # 文件夹选择
 from folders import PICK_FOLDER_CODE, find_tk_python, pick_folder, browse_folders
+# 指定账号运行
+from run_accounts import (norm_key, parse_account_input, build_name_index,
+                          resolve_launcher, build_run_plan, run_accounts)
 # 配置模板
 from templates import TEMPLATE_DIR, list_templates, save_template, apply_template
 # HTTP

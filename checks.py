@@ -14,6 +14,19 @@ from core import (BASE_DIR, load_config, read_flat_yaml, app_context,
 
 # ---------------------------------------------------------------- 检查工具（体力/悬赏）
 
+# 体力异常阈值：当前体力 >= 该值判为「异常」（没刷干净）。检查脚本与网站默认均为 60。
+DEFAULT_STAMINA_THRESHOLD = 60
+
+
+def normalize_threshold(value, default=DEFAULT_STAMINA_THRESHOLD):
+    """把前端传来的阈值解析为 1~999 的整数；非法值回退默认值。"""
+    try:
+        n = int(str(value).strip())
+    except (TypeError, ValueError):
+        return default
+    return n if 1 <= n <= 999 else default
+
+
 def _tool_context(cfg, tool_id, folder):
     """取检查工具的解释器、脚本和截图目录，并校验可用性。"""
     tools = cfg.get("check_tools", {})
@@ -236,7 +249,8 @@ def merge_coffee(accounts, coffee, source):
 
 
 def build_check_result(tool, tool_id, target, rows, summary_lines, source,
-                       report_dir="", enabled_accounts=None, coffee=None):
+                       report_dir="", enabled_accounts=None, coffee=None,
+                       threshold=DEFAULT_STAMINA_THRESHOLD):
     """把逐张 CSV 记录聚合为页面展示结果（口径与脚本 account_finals 一致）。"""
     # 按账号聚合，口径与脚本 account_finals 一致：
     # 取「最后一次能识别出数字的截图」，无体力/进度显示的截图跳过。
@@ -255,6 +269,7 @@ def build_check_result(tool, tool_id, target, rows, summary_lines, source,
             "screen": (r.get("界面") or "").strip(),
             "value": (r.get("识别结果") or "").strip(),
             "conclusion": (r.get("结论") or "").strip(),
+            "stamina": (r.get(value_key) or "").strip(),
             "note": (r.get("备注") or "").strip(),
             "file": (r.get("文件") or "").strip(),
         }
@@ -272,10 +287,20 @@ def build_check_result(tool, tool_id, target, rows, summary_lines, source,
                  "conclusion": e["conclusion"], "file": e["file"]}
                 for e in all_by_account.get(acct, [])]
 
+    def _rejudge(entry):
+        """按当前阈值重判单条体力结论；无体力数字的行保持脚本原结论。"""
+        raw = str(entry.get("stamina", "")).strip()
+        if not raw.isdigit():
+            return entry
+        entry["conclusion"] = "异常" if int(raw) >= threshold else "正常"
+        return entry
+
     accounts = []
     for acct, final in sorted(by_account.items(), key=lambda kv: kv[0].zfill(4)):
         final = dict(final)
-        final["shots"] = _shots_of(acct)
+        final["shots"] = [_rejudge(dict(s)) for s in _shots_of(acct)]
+        if tool_id == "stamina":
+            _rejudge(final)
         last_any = latest_any.get(acct)
         if last_any and last_any is not final:
             final["note"] = (final["note"] + "；" if final["note"] else "") + \
@@ -322,6 +347,7 @@ def build_check_result(tool, tool_id, target, rows, summary_lines, source,
         "name": tool.get("name", tool_id),
         "folder": str(target),
         "source": source,                  # fresh=本次检查，report=读取已保存报告
+        "threshold": threshold,
         "reportDir": str(report_dir or ""),
         "total_images": len(rows),
         "total_accounts": len(accounts),
@@ -336,7 +362,7 @@ def build_check_result(tool, tool_id, target, rows, summary_lines, source,
     }
 
 
-def read_check_report(cfg, tool_id, folder):
+def read_check_report(cfg, tool_id, folder, threshold=DEFAULT_STAMINA_THRESHOLD):
     """读取 <截图目录>\\report 下已保存的 CSV 报告，不重新跑检查。"""
     tool, _, _, target = _tool_context(cfg, tool_id, folder)
     csv_path = target / "report" / tool.get("csv_name", "")
@@ -352,13 +378,13 @@ def read_check_report(cfg, tool_id, folder):
     result = build_check_result(tool, tool_id, target, rows, summary,
                                 "report", report_dir,
                                 enabled_accounts=enabled_accounts_for_tool(cfg, tool_id),
-                                coffee=coffee)
+                                coffee=coffee, threshold=threshold)
     result["reportTime"] = datetime.fromtimestamp(csv_path.stat().st_mtime) \
         .strftime("%Y-%m-%d %H:%M:%S")
     return result
 
 
-def run_check_tool(cfg, tool_id, folder):
+def run_check_tool(cfg, tool_id, folder, threshold=DEFAULT_STAMINA_THRESHOLD):
     """重新检查并把报告写入 <截图目录>\\report，返回聚合结果。"""
     tool, python_exe, script, target = _tool_context(cfg, tool_id, folder)
 
@@ -378,6 +404,8 @@ def run_check_tool(cfg, tool_id, folder):
         # 只写 CSV 到 report 目录，避免额外生成大量标框图
         csv_path = out / tool.get("csv_name", "")
         cmd = [str(python_exe), str(script), str(target), "--csv", str(csv_path), "--quiet"]
+        if tool_id == "stamina":
+            cmd += ["--threshold", str(threshold)]
         try:
             proc = subprocess.run(
                 cmd, capture_output=True, text=True, timeout=600, cwd=str(script.parent),
@@ -404,7 +432,7 @@ def run_check_tool(cfg, tool_id, folder):
     result = build_check_result(tool, tool_id, target, rows, summary,
                                 "fresh", "" if temp_dir else out,
                                 enabled_accounts=enabled_accounts_for_tool(cfg, tool_id),
-                                coffee=coffee)
+                                coffee=coffee, threshold=threshold)
     result["reportTime"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     if temp_dir:
         result["warning"] = "截图目录的 report 不可写，本次结果未保存"
